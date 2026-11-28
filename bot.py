@@ -8,6 +8,7 @@ Render:       web service, start command: python bot.py
 The tiny Flask server is only a health check so Render (free tier)
 sees an open port. The bot itself polls Telegram.
 """
+import asyncio
 import os
 import threading
 from flask import Flask
@@ -57,6 +58,11 @@ async def reply(update: Update, context: ContextTypes.DEFAULT_TYPE):
 def main():
     if not TELEGRAM_TOKEN:
         raise SystemExit("TELEGRAM_BOT_TOKEN is missing. Set it in Render > Environment.")
+    # python-telegram-bot needs a current event loop in the main thread.
+    # Starting the Flask health-check thread first leaves the main thread
+    # without one on newer Python, so create and set it explicitly here.
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
     threading.Thread(target=run_web, daemon=True).start()
     application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
     application.add_handler(CommandHandler("start", start))
